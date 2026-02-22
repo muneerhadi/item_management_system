@@ -1,0 +1,88 @@
+<template>
+  <h1 class="font-bold text-xl p-4 mb-1 rounded">{{ t('basic_bar_chart') }}</h1>
+  <div class="chart-container bg-white">
+    <canvas ref="barChart"></canvas>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue';
+import axios from 'axios';
+import { Chart, registerables } from 'chart.js';
+import { useI18n } from 'vue-i18n';
+
+//======================================== Currency 
+
+const settings = ref({
+currency: 'USD',
+language: 'en'
+});
+const { t, locale } = useI18n();
+
+
+// Fetch system settings on mount
+onMounted(async () => {
+try {
+  const response = await axios.get('http://127.0.0.1:8000/api/system-settings');
+  if (response.data) {
+    settings.value = response.data;
+    locale.value = settings.value.language;
+  }
+} catch (error) {
+  errorMessage.value = 'Failed to load system settings.';
+  console.error(error);
+}
+});
+
+Chart.register(...registerables);
+
+const barChart = ref(null);
+const chartInstance = ref(null);
+
+onMounted(async () => {
+  try {
+    // Fetch the sales data from the API
+    const response = await axios.get('/api/barchart-month-sales');
+    const { labels, data } = response.data;
+
+    const ctx = barChart.value.getContext('2d');
+    chartInstance.value = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Sales',
+          data: data,
+          backgroundColor: 'rgba(75, 192, 192, 0.6)',
+          borderColor: 'rgba(75, 192, 192, 1)',
+          borderWidth: 1,
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching monthly sales data:', error);
+  }
+});
+</script>
+
+<style scoped>
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 500px; /* Adjust height as needed */
+}
+
+canvas{
+  width: 100%;
+  height: 400px !important;
+  max-width: 100%;
+}
+</style>
